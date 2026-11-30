@@ -223,11 +223,17 @@ public class MainActivity extends Activity {
         input.setHint("https://your-beyim-server.example.com");
         input.setSelectAllOnFocus(true);
 
+        FrameLayout container = new FrameLayout(this);
+        container.setPadding(dp(24), dp(8), dp(24), 0);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        container.addView(input, lp);
+
         new AlertDialog.Builder(this)
                 .setTitle("BEY!M server address")
                 .setMessage("Enter the full URL of your BEY!M server (including https://). "
                         + "The app loads this site and keeps you signed in there.")
-                .setView(input, dp(24), dp(8), dp(24), 0)
+                .setView(container)
                 .setPositiveButton("Connect", (dialog, which) -> {
                     String value = input.getText().toString().trim();
                     if (!value.startsWith("http://") && !value.startsWith("https://")) {
