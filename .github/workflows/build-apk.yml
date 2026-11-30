@@ -1,0 +1,53 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  apk:
+    name: Build & sign BEY!M APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Build release APK (unsigned)
+        working-directory: mobile
+        run: |
+          gradle wrapper --gradle-version 8.7
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Sign the APK
+        working-directory: mobile
+        run: |
+          keytool -genkeypair -v \
+            -keystore beyim.keystore -alias beyim \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass beyim_mobile_key_2024 -keypass beyim_mobile_key_2024 \
+            -dname "CN=BEYIM Mobile, OU=Mobile, O=Beyim, L=Rawalpindi, C=PK"
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign \
+            --ks beyim.keystore --ks-key-alias beyim \
+            --ks-pass pass:beyim_mobile_key_2024 --key-pass pass:beyim_mobile_key_2024 \
+            --out BEYIM-mobile.apk aligned.apk
+          "$BT/apksigner" verify --print-certs BEYIM-mobile.apk
+          ls -la BEYIM-mobile.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: beyim-apk
+          path: mobile/BEYIM-mobile.apk
+          retention-days: 30
