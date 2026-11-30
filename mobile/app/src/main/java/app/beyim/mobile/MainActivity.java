@@ -49,7 +49,6 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_CODE = 101;
 
     private WebView web;
-    private TextView serverLabel;
     private ValueCallback<Uri[]> fileUploadCallback;
     private String homeUrl;
 
@@ -145,7 +144,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        serverLabel = null;
         root.addView(toolbar, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(
