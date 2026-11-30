@@ -472,8 +472,8 @@ function BeforeAfter() {
           <img
             src="/samples/photo-table.jpg"
             alt="Original photo"
-            className="absolute inset-y-0 left-0 h-full w-[100vw] max-w-none object-cover"
-            style={{ width: `${(100 / Math.max(split, 1)) * 100 * (split / 100)}%` }}
+            className="absolute inset-y-0 left-0 h-full max-w-none object-cover"
+            style={{ width: `${(100 / Math.max(split, 1)) * 100}%` }}
           />
           <span className="absolute left-3 top-3 rounded-lg bg-ink-900/85 px-2.5 py-1 text-[11px] font-semibold text-white">
             Photo

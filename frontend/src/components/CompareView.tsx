@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ZoomIn, ZoomOut, Maximize2, Minimize2 } from "lucide-react";
 import type { Sheet } from "@/lib/api";
-import { colLetter, cx, displayValue } from "@/lib/format";
+import { cx, displayValue } from "@/lib/format";
 import { ToolButton } from "./SpreadsheetGridTools";
 
 interface Props {
@@ -157,6 +157,3 @@ export function CompareView({ imageUrl, sheet, imageMeta, onClose }: Props) {
     </div>
   );
 }
-
-// avoid unused import warning for colLetter if the table header row changes
-void colLetter;
