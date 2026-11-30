@@ -1,0 +1,92 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch: {}
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "!.github/**"
+      - ".github/workflows/build-apk.yml"
+      - "!mobile/BEYIM-mobile.apk"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build & sign BEY!M APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Download Gradle 8.7 (do not rely on preinstalled version)
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "GRADLE_BIN=/tmp/gradle-8.7/bin/gradle" >> "$GITHUB_ENV"
+          /tmp/gradle-8.7/bin/gradle --version
+
+      - name: Build release APK (unsigned)
+        working-directory: mobile
+        run: |
+          "$GRADLE_BIN" assembleRelease --no-daemon 2>&1 | tee build.log
+          test -f app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Upload build log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: mobile/build.log
+
+      - name: Sign the APK
+        working-directory: mobile
+        run: |
+          keytool -genkeypair -v \
+            -keystore beyim.keystore -alias beyim \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass beyim_mobile_key_2024 -keypass beyim_mobile_key_2024 \
+            -dname "CN=BEYIM Mobile, OU=Mobile, O=Beyim, L=Rawalpindi, C=PK"
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign \
+            --ks beyim.keystore --ks-key-alias beyim \
+            --ks-pass pass:beyim_mobile_key_2024 --key-pass pass:beyim_mobile_key_2024 \
+            --out BEYIM-mobile.apk aligned.apk
+          "$BT/apksigner" verify --print-certs BEYIM-mobile.apk
+          ls -la BEYIM-mobile.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: beyim-apk
+          path: mobile/BEYIM-mobile.apk
+          retention-days: 30
+
+      - name: Commit APK back to the branch
+        if: success()
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          cp mobile/BEYIM-mobile.apk /tmp/BEYIM-mobile.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$BRANCH"
+          git checkout "$BRANCH"
+          cp /tmp/BEYIM-mobile.apk mobile/BEYIM-mobile.apk
+          git add mobile/BEYIM-mobile.apk
+          git commit -m "CI: add built and signed APK [skip ci]"
+          git push origin "$BRANCH"
